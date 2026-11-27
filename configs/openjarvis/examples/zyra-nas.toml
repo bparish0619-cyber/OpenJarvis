@@ -1,0 +1,82 @@
+# Zyra on the NAS — cloud answers, local Whisper STT, ElevenLabs voice
+# Copy to ~/.openjarvis/config.toml on the NAS (in the Docker project this
+# file lives in the mounted config folder — see the NAS deployment pack).
+#
+# How this file maps to the code (src/openjarvis/core/config.py):
+#   [engine]       -> EngineConfig.default        ("cloud" is a registered
+#                     engine: src/openjarvis/engine/cloud.py)
+#   [intelligence] -> IntelligenceConfig          (default_model / provider)
+#   [speech]       -> SpeechConfig                (backend / model /
+#                     tts_backend / voice_id)
+#   [digest]       -> DigestConfig                (persona / honorific /
+#                     tts_backend / voice_id — pattern copied from
+#                     configs/openjarvis/examples/morning-digest-minimal.toml)
+#   [server]       -> ServerConfig                (host / port)
+#
+# API KEYS DO NOT GO IN THIS FILE. They are supplied on the NAS only:
+#   - ELEVENLABS_API_KEY and the cloud provider key go in the project .env
+#     (or in cloud-keys.env in this same config folder — cloud_router.py
+#     reads both). See the deployment pack's .env.example.
+#   - OPENJARVIS_API_KEY (the server's own key) goes in the project .env.
+#     It is REQUIRED: the server refuses to start on a non-loopback bind
+#     (0.0.0.0) without one, and clients send it as a Bearer token.
+
+# ─────────────────────────────────────────────────────────────
+# Answers: cloud engine (no local model on the NAS)
+# ─────────────────────────────────────────────────────────────
+[engine]
+default = "cloud"
+
+[intelligence]
+# ═══ CHANGE-ME: pick your cloud model + provider ═══
+# The model name decides the provider in cloud_router.py:
+#   "claude-..."  -> Anthropic  (needs ANTHROPIC_API_KEY)
+#   "gpt-..."     -> OpenAI     (needs OPENAI_API_KEY)
+#   "gemini-..."  -> Google     (needs GEMINI_API_KEY or GOOGLE_API_KEY)
+#   "vendor/model" (with a slash) -> OpenRouter (needs OPENROUTER_API_KEY)
+# Change BOTH lines together, and put the matching key in the .env.
+default_model = "claude-sonnet-4-6"   # CHANGE-ME: cloud model ID
+provider = "anthropic"               # CHANGE-ME: anthropic | openai | google
+temperature = 0.7
+max_tokens = 1024
+
+[agent]
+default_agent = "simple"              # Single-turn chat, no tools
+
+# ─────────────────────────────────────────────────────────────
+# Persona: Zyra
+# [digest].persona names a prompt file in
+# configs/openjarvis/prompts/personas/<name>.md (jarvis.md format).
+# On the NAS the running server looks in the config folder, so the
+# deployment pack ships a copy at prompts/personas/zyra.md inside the
+# mounted config folder — keep the two copies in sync if you edit her.
+# For free-chat personality, OpenJarvis reads SOUL.md / MEMORY.md /
+# USER.md from the config folder root (MemoryFilesConfig defaults);
+# the pack's README explains the optional SOUL.md copy.
+# ─────────────────────────────────────────────────────────────
+[digest]
+persona = "zyra"
+honorific = "Brandon"
+tts_backend = "elevenlabs"
+voice_id = "XdflFrQO8wbGpWMNZHFr"     # ElevenLabs "Zoe"
+
+# ─────────────────────────────────────────────────────────────
+# Speech: Whisper listens (local, CPU), ElevenLabs speaks (Zoe)
+# ─────────────────────────────────────────────────────────────
+[speech]
+backend = "faster-whisper"            # Speech-to-text backend
+model = "base"                        # Whisper size; "small" is more
+                                      # accurate but slower on CPU
+device = "cpu"                        # NAS has no GPU for this container
+compute_type = "int8"                 # CPU-friendly (default float16 is
+                                      # a GPU setting)
+tts_backend = "elevenlabs"
+voice_id = "XdflFrQO8wbGpWMNZHFr"     # ElevenLabs "Zoe" — Zyra's voice
+voice_speed = 1.0
+
+# ─────────────────────────────────────────────────────────────
+# Server: reachable from the LAN (the NAS deployment)
+# ─────────────────────────────────────────────────────────────
+[server]
+host = "0.0.0.0"                      # LAN bind; needs OPENJARVIS_API_KEY
+port = 8000
